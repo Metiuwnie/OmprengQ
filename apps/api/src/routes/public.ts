@@ -26,6 +26,7 @@ import { zodErrorHook } from "../lib/validation.js";
 import { AppError } from "../middleware/error.js";
 
 const PUBLIC_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=600";
+const PUBLIC_SCHOOL_LIST_CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=300";
 const REFERENCE_CACHE_CONTROL = "public, max-age=3600, stale-while-revalidate=86400";
 
 const weekQuerySchema = z.object({
@@ -138,6 +139,15 @@ function toPublicSchool(school: typeof schools.$inferSelect) {
 
 /** `/api/public` — read-only, cache-friendly endpoints without login or cookies. */
 export const publicRoutes = new Hono()
+  .get("/schools", async (c) => {
+    const rows = await getDb()
+      .select()
+      .from(schools)
+      .where(eq(schools.active, true))
+      .orderBy(asc(schools.name));
+    c.header("Cache-Control", PUBLIC_SCHOOL_LIST_CACHE_CONTROL);
+    return c.json({ schools: rows.map(toPublicSchool) });
+  })
   .get("/schools/:slug", async (c) => {
     const school = await findActiveSchoolBySlug(getDb(), c.req.param("slug"));
     c.header("Cache-Control", PUBLIC_CACHE_CONTROL);

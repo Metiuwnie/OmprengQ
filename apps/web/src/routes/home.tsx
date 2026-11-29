@@ -3,7 +3,6 @@ import {
   Calculator,
   CheckCircle2,
   Download,
-  Palette,
   Search,
   Share,
   ShieldCheck,
@@ -18,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useInstallPrompt } from "@/features/pwa/hooks/use-pwa";
+import { usePublicSchoolsQuery } from "@/features/public/hooks/use-public-menu";
 
 /** Public production-ready landing page at `/` for parents, schools, and admins. */
 export function HomePage() {
@@ -25,12 +25,29 @@ export function HomePage() {
   const [schoolSlug, setSchoolSlug] = useState("");
   const [showInstallGuide, setShowInstallGuide] = useState(false);
   const { canInstall, isInstalled, showIosGuide, promptInstall } = useInstallPrompt();
+  const schoolsQuery = usePublicSchoolsQuery();
+
+  const activeSchools = schoolsQuery.data?.schools ?? [];
+  const trimmedQuery = schoolSlug.trim().toLowerCase();
+  const filteredSchools = trimmedQuery
+    ? activeSchools.filter(
+        (item) =>
+          item.name.toLowerCase().includes(trimmedQuery) ||
+          item.slug.toLowerCase().includes(trimmedQuery),
+      )
+    : activeSchools;
+  const visibleSchools = trimmedQuery ? filteredSchools.slice(0, 8) : filteredSchools.slice(0, 6);
 
   const handleOpenSchool = (event: FormEvent) => {
     event.preventDefault();
-    const cleaned = schoolSlug.trim().toLowerCase();
-    if (!cleaned) return;
-    navigate(`/s/${encodeURIComponent(cleaned)}/hari-ini`);
+    if (!trimmedQuery) return;
+    const exactMatch = activeSchools.find(
+      (item) =>
+        item.slug.toLowerCase() === trimmedQuery || item.name.toLowerCase() === trimmedQuery,
+    );
+    const targetSlug =
+      exactMatch?.slug ?? (filteredSchools.length === 1 ? filteredSchools[0]?.slug : undefined) ?? trimmedQuery;
+    navigate(`/s/${encodeURIComponent(targetSlug)}/hari-ini`);
   };
 
   const handleInstallClick = () => {
@@ -157,7 +174,7 @@ export function HomePage() {
               className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end"
             >
               <div className="min-w-0 flex-1 space-y-2">
-                <Label htmlFor="home-school-slug">Kode / slug sekolah</Label>
+                <Label htmlFor="home-school-slug">Cari nama atau kode sekolah</Label>
                 <div className="relative">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -165,7 +182,7 @@ export function HomePage() {
                   />
                   <Input
                     id="home-school-slug"
-                    placeholder="mis. sdn-01-demo"
+                    placeholder="mis. SMAN 01 atau sdn-01"
                     value={schoolSlug}
                     onChange={(event) => setSchoolSlug(event.target.value)}
                     className="pl-9"
@@ -183,24 +200,48 @@ export function HomePage() {
             </form>
 
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground">Contoh sekolah aktif</p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Link
-                  to="/s/sdn-01-demo/hari-ini"
-                  className="clay-pill flex min-h-11 items-center justify-between gap-2 rounded-md bg-background px-3.5 py-2 text-sm font-semibold text-foreground transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-sun-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:translate-y-0.5 disabled:pointer-events-none disabled:opacity-50"
-                >
-                  <span className="truncate">SDN 01 Demo</span>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                </Link>
-
-                <Link
-                  to="/s/smpn-01-demo/hari-ini"
-                  className="clay-pill flex min-h-11 items-center justify-between gap-2 rounded-md bg-background px-3.5 py-2 text-sm font-semibold text-foreground transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-mint-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:translate-y-0.5 disabled:pointer-events-none disabled:opacity-50"
-                >
-                  <span className="truncate">SMPN 01 Demo</span>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                </Link>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-muted-foreground">
+                  {trimmedQuery ? "Hasil pencarian sekolah" : "Daftar sekolah aktif"}
+                </p>
+                {schoolsQuery.isSuccess && (
+                  <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                    {filteredSchools.length} sekolah
+                  </span>
+                )}
               </div>
+
+              {schoolsQuery.isPending ? (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="h-11 rounded-md bg-background/80 motion-safe:animate-pulse" />
+                  <div className="h-11 rounded-md bg-background/80 motion-safe:animate-pulse" />
+                </div>
+              ) : schoolsQuery.isError ? (
+                <p className="rounded-md bg-background/80 px-3 py-2 text-xs text-muted-foreground">
+                  Daftar sekolah belum dapat dimuat. Masukkan slug sekolah secara manual di atas.
+                </p>
+              ) : visibleSchools.length === 0 ? (
+                <p className="rounded-md bg-background/80 px-3 py-2 text-xs text-muted-foreground">
+                  {trimmedQuery
+                    ? `Tidak ada sekolah aktif yang cocok dengan "${schoolSlug.trim()}".`
+                    : "Belum ada sekolah aktif yang terdaftar."}
+                </p>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {visibleSchools.map((school, idx) => (
+                    <Link
+                      key={school.slug}
+                      to={`/s/${encodeURIComponent(school.slug)}/hari-ini`}
+                      className={`clay-pill flex min-h-11 items-center justify-between gap-2 rounded-md bg-background px-3.5 py-2 text-sm font-semibold text-foreground transition-[transform,background-color] duration-150 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:translate-y-0.5 disabled:pointer-events-none disabled:opacity-50 ${
+                        idx % 2 === 0 ? "hover:bg-sun-soft" : "hover:bg-mint-soft"
+                      }`}
+                    >
+                      <span className="truncate">{school.name}</span>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
           </aside>
         </section>
@@ -239,15 +280,6 @@ export function HomePage() {
             >
               Tentang
             </Link>
-            {import.meta.env.DEV && (
-              <Link
-                to="/dev/design"
-                className="clay-pill inline-flex min-h-11 items-center gap-1.5 rounded-md bg-card px-3.5 font-medium text-foreground transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:bg-sky-soft/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:translate-y-0.5 disabled:pointer-events-none disabled:opacity-50"
-              >
-                <Palette className="h-4 w-4 text-primary" aria-hidden="true" />
-                Design System
-              </Link>
-            )}
           </div>
         </footer>
       </div>

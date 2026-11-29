@@ -1,6 +1,14 @@
 import type { Allergen, Level } from "@mbg/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, Calculator, CalendarDays, RefreshCw } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Calculator,
+  CalendarDays,
+  Gamepad2,
+  RefreshCw,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ClaySkyDecor } from "@/components/clay-sky-decor";
@@ -9,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ALLERGEN_LABELS, formatDateId, LEVEL_LABELS, LEVEL_SHORT_LABELS } from "@/features/admin/lib/labels";
 import { GamificationPanel } from "@/features/gamification/components/gamification-panel";
+import { useGamificationStore } from "@/stores/gamification";
 import { useProfileStore } from "@/stores/profiles";
 import {
   fetchAkgReference,
@@ -43,6 +52,7 @@ export function PublicTodayPage() {
   const viewedDate = todayQuery.data?.date;
   const trackedViewRef = useRef<string | null>(null);
   const activeProfileId = useProfileStore((s) => s.activeId ?? s.profiles[0]?.id ?? "tamu");
+  const gamificationByProfile = useGamificationStore((s) => s.byProfile);
 
   useEffect(() => {
     if (!prefetchedSlug || !viewedDate) return;
@@ -144,6 +154,14 @@ export function PublicTodayPage() {
   const lunchSharePct = activePortion
     ? estimateLunchAkgShare(activePortion.totals.energyKcal, activeLevel)
     : 0;
+  const profileProgress = gamificationByProfile[activeProfileId];
+  const menuDateStr = data.menu?.date ?? "";
+  const quizCompletedToday = Boolean(
+    menuDateStr && profileProgress?.completedQuizDates.includes(menuDateStr),
+  );
+  const todayQuizCorrect = quizCompletedToday
+    ? 3
+    : (menuDateStr ? (profileProgress?.quizCorrectByDate?.[menuDateStr] ?? 0) : 0);
 
   return (
     <div
@@ -445,13 +463,80 @@ export function PublicTodayPage() {
                   totals={activePortion.totals}
                   categories={activePortion.items.map((item) => item.category)}
                 />
+
+                <section
+                  aria-label="Game kuis 3 pintu kelas 3D"
+                  className="clay-elevated relative overflow-hidden bg-gradient-to-br from-sky via-sky to-sky-deep p-6 text-sky-foreground sm:p-8"
+                >
+                  <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+                    <div className="min-w-0 flex-1 space-y-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="accent">Game 3D &amp; WebXR</Badge>
+                        <span className="inline-flex items-center rounded-full bg-card/15 px-3 py-1 text-xs font-bold text-sky-foreground">
+                          3 Soal, 3 Pintu
+                        </span>
+                        {todayQuizCorrect > 0 && (
+                          <span className="inline-flex items-center rounded-full bg-mint-soft px-3 py-1 text-xs font-bold text-primary">
+                            {todayQuizCorrect}/3 Benar Hari Ini
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <h2 className="font-display text-2xl font-bold leading-tight text-sky-foreground sm:text-3xl lg:text-4xl">
+                          Masuk Kelas 3D dan Tebak Pintu Gizi!
+                        </h2>
+                        <p className="max-w-xl text-sm leading-relaxed text-sky-foreground/90 sm:text-base">
+                          Baca soal di papan tulis ruang kelas virtual, pilih Pintu A, B, atau C,
+                          dan rayakan dengan konfeti untuk membuka kartu koleksi pangan!
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-lg bg-card/15 px-3 py-1.5 text-xs font-bold text-sky-foreground">
+                          Pintu A
+                        </span>
+                        <span className="rounded-lg bg-card/15 px-3 py-1.5 text-xs font-bold text-sky-foreground">
+                          Pintu B
+                        </span>
+                        <span className="rounded-lg bg-card/15 px-3 py-1.5 text-xs font-bold text-sky-foreground">
+                          Pintu C
+                        </span>
+                      </div>
+
+                      <div className="pt-1">
+                        <Link
+                          to={`/s/${data.school.slug}/kelas-xr`}
+                          className="inline-flex min-h-14 w-full items-center justify-center gap-2.5 rounded-xl bg-accent px-7 py-3 text-base font-extrabold text-accent-foreground shadow-[var(--shadow-clay-accent)] transition-[transform,opacity] duration-150 hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:translate-y-0.5 disabled:pointer-events-none disabled:opacity-50 sm:w-auto"
+                        >
+                          <Gamepad2 className="h-5 w-5" aria-hidden="true" />
+                          <span>
+                            {quizCompletedToday
+                              ? "Main Lagi di Kelas 3D"
+                              : "Main Sekarang di Kelas 3D"}
+                          </span>
+                          <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </div>
+
+                    <div className="mx-auto flex shrink-0 items-center justify-center md:mx-0">
+                      <img
+                        src="/mascots/mascot-ayam-ompreng.png"
+                        alt="Maskot ayam mengajak bermain Kuis Kelas 3D OmprengQ"
+                        width={511}
+                        height={560}
+                        className="mascot-float h-32 w-auto object-contain sm:h-40 lg:h-44"
+                      />
+                    </div>
+                  </div>
+                </section>
+
                 <GamificationPanel
                   profileId={activeProfileId}
                   schoolSlug={data.school.slug}
                   menuDate={data.menu.date}
-                  menuName={data.menu.name}
                   items={activePortion.items}
-                  totals={activePortion.totals}
                   level={activeLevel}
                 />
               </>

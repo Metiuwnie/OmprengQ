@@ -11,6 +11,7 @@ const EMPTY_PROGRESS: ProfileGamificationProgress = {
   completedDates: [],
   checkedMissionsByDate: {},
   completedQuizDates: [],
+  quizCorrectByDate: {},
   unlockedCards: [],
 };
 
@@ -18,6 +19,7 @@ interface GamificationStoreState {
   byProfile: Record<string, ProfileGamificationProgress>;
   storageUnavailable: boolean;
   toggleMission: (profileId: string, dateIso: string, missionId: string) => void;
+  recordQuizProgress: (profileId: string, dateIso: string, correctCount: number) => void;
   markQuizCompleted: (
     profileId: string,
     dateIso: string,
@@ -94,6 +96,28 @@ export const useGamificationStore = create<GamificationStoreState>((set, get) =>
     set({ byProfile: nextByProfile, storageUnavailable: !ok });
   },
 
+  recordQuizProgress: (profileId, dateIso, correctCount) => {
+    const current = getProfileProgress(get().byProfile, profileId);
+    const prevScore = current.quizCorrectByDate?.[dateIso] ?? 0;
+    const bounded = Math.max(prevScore, Math.min(3, Math.max(0, correctCount)));
+    const nextCompletedDates =
+      bounded > 0
+        ? Array.from(new Set([...current.completedDates, dateIso]))
+        : current.completedDates;
+
+    const nextProfile: ProfileGamificationProgress = {
+      ...current,
+      completedDates: nextCompletedDates,
+      quizCorrectByDate: {
+        ...(current.quizCorrectByDate ?? {}),
+        [dateIso]: bounded,
+      },
+    };
+    const nextByProfile = { ...get().byProfile, [profileId]: nextProfile };
+    const ok = persistProgress(nextByProfile);
+    set({ byProfile: nextByProfile, storageUnavailable: !ok });
+  },
+
   markQuizCompleted: (profileId, dateIso, menuItems) => {
     const current = getProfileProgress(get().byProfile, profileId);
     const nextQuizDates = Array.from(new Set([...current.completedQuizDates, dateIso]));
@@ -109,6 +133,10 @@ export const useGamificationStore = create<GamificationStoreState>((set, get) =>
       ...current,
       completedDates: nextCompletedDates,
       completedQuizDates: nextQuizDates,
+      quizCorrectByDate: {
+        ...(current.quizCorrectByDate ?? {}),
+        [dateIso]: 3,
+      },
       unlockedCards: nextCards,
     };
     const nextByProfile = { ...get().byProfile, [profileId]: nextProfile };

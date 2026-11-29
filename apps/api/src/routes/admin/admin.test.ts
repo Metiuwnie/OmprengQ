@@ -180,6 +180,27 @@ describe("admin API (M2): SPPG, schools, foods, menus", () => {
     const svg = await call(`/api/admin/schools/${school.id}/qr?format=svg`, { token: sppgToken });
     expect(svg.headers.get("content-type")).toContain("image/svg+xml");
     expect(await svg.text()).toContain("<svg");
+
+    const beforeEditList = await json<{ schools: Array<{ id: string }> }>(
+      await call("/api/admin/schools", { token: sppgToken }),
+    );
+    const updatedName = `Uji M2 Teredit ${SUFFIX}`;
+    const updatedSlug = `uji-m2-teredit-${SUFFIX}`;
+    const editRes = await call(`/api/admin/schools/${school.id}`, {
+      method: "PUT",
+      token: sppgToken,
+      body: { name: updatedName, slug: updatedSlug },
+    });
+    expect(editRes.status).toBe(200);
+    const edited = (await json<{ school: { id: string; name: string; slug: string } }>(editRes)).school;
+    expect(edited.id).toBe(school.id);
+    expect(edited.name).toBe(updatedName);
+    expect(edited.slug).toBe(updatedSlug);
+
+    const afterEditList = await json<{ schools: Array<{ id: string }> }>(
+      await call("/api/admin/schools", { token: sppgToken }),
+    );
+    expect(afterEditList.schools.length).toBe(beforeEditList.schools.length);
   });
 
   it("searches foods and only allows editing custom foods", async () => {

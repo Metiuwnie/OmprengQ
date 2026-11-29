@@ -35,6 +35,9 @@ const PublicTodayPage = lazy(() =>
 const PublicWeekPage = lazy(() =>
   import("@/routes/public-week").then((m) => ({ default: m.PublicWeekPage })),
 );
+const PublicClassroomXrPage = lazy(() =>
+  import("@/routes/public-classroom-xr").then((m) => ({ default: m.PublicClassroomXrPage })),
+);
 const CalculatorPage = lazy(() =>
   import("@/routes/calculator").then((m) => ({
     default: m.CalculatorPage,
@@ -82,6 +85,7 @@ export function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/s/:slug/hari-ini" element={<PublicTodayPage />} />
             <Route path="/s/:slug/minggu" element={<PublicWeekPage />} />
+            <Route path="/s/:slug/kelas-xr" element={<PublicClassroomXrPage />} />
             <Route path="/kalkulator" element={<CalculatorPage />} />
             <Route path="/kalkulator/profil" element={<CalculatorProfilesPage />} />
             <Route path="/privasi" element={<PrivacyPage />} />

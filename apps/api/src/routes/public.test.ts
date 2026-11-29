@@ -87,6 +87,17 @@ describe("public routes (/api/public)", () => {
     await closeDb();
   });
 
+  it("returns active public schools list without credentials", async () => {
+    const res = await app.request("/api/public/schools");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("max-age=60");
+
+    const body = (await res.json()) as {
+      schools: Array<{ name: string; slug: string; levels: string[] }>;
+    };
+    expect(body.schools.some((s) => s.slug === TEST_SLUG)).toBe(true);
+  });
+
   it("returns 404 for unknown school slug", async () => {
     const res = await app.request("/api/public/schools/tidak-ada-sekolah/today");
     expect(res.status).toBe(404);

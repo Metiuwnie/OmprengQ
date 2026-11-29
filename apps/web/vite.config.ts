@@ -59,7 +59,7 @@ export default defineConfig({
             handler: "NetworkOnly",
           },
           {
-            urlPattern: /^\/api\/public\/schools\/[^/]+\/(today|week)/,
+            urlPattern: /^\/api\/public\/schools(\/[^/]+\/(today|week))?$/,
             handler: "StaleWhileRevalidate",
             options: {
               cacheName: "omprengq-public-menus-v1",

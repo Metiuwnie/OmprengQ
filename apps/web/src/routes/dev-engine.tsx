@@ -44,7 +44,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { usePublicTodayQuery } from "@/features/public/hooks/use-public-menu";
+import { usePublicSchoolsQuery, usePublicTodayQuery } from "@/features/public/hooks/use-public-menu";
 import { downloadProfilesBackup, useProfileStore } from "@/stores/profiles";
 
 const LEVEL_LABELS: Record<Level, string> = {
@@ -374,8 +374,13 @@ function ProfileGapCard({
 
 /** Dev-only harness for M4 local profiles store & nutritional gap engine. */
 export function DevEnginePage() {
-  const [slugInput, setSlugInput] = useState("sdn-01-demo");
-  const [activeSlug, setActiveSlug] = useState("sdn-01-demo");
+  const schoolsQuery = usePublicSchoolsQuery();
+  const availableSchools = schoolsQuery.data?.schools ?? [];
+  const defaultSlug = availableSchools[0]?.slug ?? "";
+
+  const [slugInput, setSlugInput] = useState("");
+  const [activeSlug, setActiveSlug] = useState("");
+  const resolvedSlug = activeSlug || defaultSlug;
   const [eaten, setEaten] = useState<EatenFraction>(1);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -401,7 +406,9 @@ export function DevEnginePage() {
     importProfilesJson,
   } = useProfileStore();
 
-  const { data: todayData, isLoading, isError, refetch } = usePublicTodayQuery(activeSlug);
+  const { data: todayData, isLoading, isError, refetch } = usePublicTodayQuery(
+    resolvedSlug || undefined,
+  );
 
   const activeMenu = todayData?.menu ?? todayData?.next ?? null;
 
@@ -550,29 +557,32 @@ export function DevEnginePage() {
                 id="dev-school-slug"
                 value={slugInput}
                 onChange={(e) => setSlugInput(e.target.value)}
-                placeholder="sdn-01-demo"
+                placeholder={defaultSlug || "kode-sekolah"}
               />
             </div>
-            <Button type="button" onClick={() => setActiveSlug(slugInput.trim() || "sdn-01-demo")}>
+            <Button
+              type="button"
+              onClick={() => setActiveSlug(slugInput.trim().toLowerCase() || defaultSlug)}
+            >
               Muat Menu
             </Button>
             <Button type="button" variant="secondary" onClick={() => void refetch()}>
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               Segarkan
             </Button>
-            <div className="flex gap-1.5">
-              {["sdn-01-demo", "smpn-01-demo"].map((slug) => (
+            <div className="flex flex-wrap gap-1.5">
+              {availableSchools.slice(0, 4).map((school) => (
                 <Button
-                  key={slug}
+                  key={school.slug}
                   type="button"
                   size="sm"
-                  variant={activeSlug === slug ? "primary" : "secondary"}
+                  variant={resolvedSlug === school.slug ? "primary" : "secondary"}
                   onClick={() => {
-                    setSlugInput(slug);
-                    setActiveSlug(slug);
+                    setSlugInput(school.slug);
+                    setActiveSlug(school.slug);
                   }}
                 >
-                  {slug}
+                  {school.name}
                 </Button>
               ))}
             </div>
@@ -581,7 +591,7 @@ export function DevEnginePage() {
               {isError && "Menu sekolah tidak ditemukan; menggunakan contoh menu lokal 520 kkal."}
               {!isLoading && !isError && (
                 <span>
-                  Sekolah: <strong>{todayData?.school.name ?? activeSlug}</strong> · Sumber:{" "}
+                  Sekolah: <strong>{todayData?.school.name ?? resolvedSlug}</strong> · Sumber:{" "}
                   <strong>{resolveMenuForLevel("sd_low").sourceLabel}</strong>
                 </span>
               )}

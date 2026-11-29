@@ -32,7 +32,12 @@ export function useCreateSchoolMutation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateSchoolInput) => createSchool(input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "schools"] }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["admin", "schools"] }),
+        qc.invalidateQueries({ queryKey: ["public", "schools"] }),
+      ]);
+    },
   });
 }
 
@@ -41,7 +46,12 @@ export function useUpdateSchoolMutation() {
   return useMutation({
     mutationFn: (payload: { id: string; input: UpdateSchoolInput }) =>
       updateSchool(payload.id, payload.input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "schools"] }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["admin", "schools"] }),
+        qc.invalidateQueries({ queryKey: ["public", "schools"] }),
+      ]);
+    },
   });
 }
 
@@ -49,7 +59,12 @@ export function useDeleteSchoolMutation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteSchool(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "schools"] }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["admin", "schools"] }),
+        qc.invalidateQueries({ queryKey: ["public", "schools"] }),
+      ]);
+    },
   });
 }
 

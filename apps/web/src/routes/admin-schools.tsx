@@ -34,8 +34,8 @@ const TIMEZONE_LABELS: Record<SchoolTimezone, string> = {
 };
 
 const QR_FRAME_SRC = "/mascots/mascot-ayam-qr-frame.jpg";
-// Inner white box coordinates inside the 1024x1024 mascot frame with comfortable quiet-zone padding.
-const QR_BOX_PCT = { left: 9.5, top: 36, width: 61, height: 55.5 } as const;
+// Inner white box coordinates inside the 1024x1024 mascot frame with optical centering & quiet-zone padding.
+const QR_BOX_PCT = { left: 10.5, top: 36.2, width: 60.5, height: 55 } as const;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -409,28 +409,30 @@ export function AdminSchoolsPage() {
             </div>
           </CardHeader>
           <CardContent className="flex flex-col items-center gap-4 py-6 text-center">
-            <div className="relative aspect-square w-full max-w-[360px] select-none overflow-hidden rounded-2xl bg-white">
-              <img
-                src={QR_FRAME_SRC}
-                alt="Bingkai maskot OmprengQ untuk kode QR"
-                width={1024}
-                height={1024}
-                className="h-full w-full object-contain"
-              />
-              <div
-                className="absolute flex items-center justify-center"
-                style={{
-                  left: `${QR_BOX_PCT.left}%`,
-                  top: `${QR_BOX_PCT.top}%`,
-                  width: `${QR_BOX_PCT.width}%`,
-                  height: `${QR_BOX_PCT.height}%`,
-                }}
-              >
+            <div className="mx-auto flex w-full justify-center overflow-hidden">
+              <div className="relative aspect-square w-full max-w-[360px] translate-x-[8.5%] select-none overflow-hidden rounded-2xl bg-card">
                 <img
-                  src={getSchoolQrUrl(qrSchool.id, "svg", 512)}
-                  alt={`Kode QR menu harian ${qrSchool.name}`}
-                  className="max-h-full max-w-full object-contain"
+                  src={QR_FRAME_SRC}
+                  alt="Bingkai maskot OmprengQ untuk kode QR"
+                  width={1024}
+                  height={1024}
+                  className="h-full w-full object-contain"
                 />
+                <div
+                  className="absolute flex items-center justify-center"
+                  style={{
+                    left: `${QR_BOX_PCT.left}%`,
+                    top: `${QR_BOX_PCT.top}%`,
+                    width: `${QR_BOX_PCT.width}%`,
+                    height: `${QR_BOX_PCT.height}%`,
+                  }}
+                >
+                  <img
+                    src={getSchoolQrUrl(qrSchool.id, "svg", 512)}
+                    alt={`Kode QR menu harian ${qrSchool.name}`}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
               </div>
             </div>
             <div className="space-y-1">

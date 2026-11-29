@@ -1,5 +1,5 @@
 import type { EatenFraction, HouseholdFoodCatalogItem, Level } from "@mbg/shared";
-import { ArrowLeft, CalendarDays, Info, RefreshCw, School } from "lucide-react";
+import { ArrowLeft, CalendarDays, Info, RefreshCw, School, Search } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BrandLogo } from "@/components/brand-logo";
@@ -22,6 +22,7 @@ import {
 } from "@/features/calculator/hooks/use-calculator";
 import { GamificationPanel } from "@/features/gamification/components/gamification-panel";
 import { NotFoundError } from "@/features/public/api/public-api";
+import { usePublicSchoolsQuery } from "@/features/public/hooks/use-public-menu";
 import { getDefaultDisplayMode } from "@/features/public/lib/level-storage";
 import { trackAnonymousEvent } from "@/features/public/lib/usage-events";
 import { InstallAppCard } from "@/features/pwa/components/install-app-card";
@@ -50,8 +51,22 @@ export function CalculatorPage() {
   const displayMode = activeProfile ? getDefaultDisplayMode(activeProfile.level) : "anak";
 
   const todayMenu = useTodayMenu(schoolSlug || undefined, effectiveLevel);
+  const schoolsQuery = usePublicSchoolsQuery();
   const householdFoodsQuery = useHouseholdFoodsQuery();
   useAkgReferenceQuery();
+
+  const activeSchools = schoolsQuery.data?.schools ?? [];
+  const trimmedSchoolQuery = slugInput.trim().toLowerCase();
+  const filteredSchools = trimmedSchoolQuery
+    ? activeSchools.filter(
+        (item) =>
+          item.name.toLowerCase().includes(trimmedSchoolQuery) ||
+          item.slug.toLowerCase().includes(trimmedSchoolQuery),
+      )
+    : activeSchools;
+  const visibleSchools = trimmedSchoolQuery
+    ? filteredSchools.slice(0, 8)
+    : filteredSchools.slice(0, 6);
 
   const activePortion = todayMenu.portion;
   const trackedCalcRef = useRef<string | null>(null);
@@ -79,9 +94,17 @@ export function CalculatorPage() {
 
   const handleSelectSchoolSlug = (event: FormEvent) => {
     event.preventDefault();
-    const cleaned = slugInput.trim().toLowerCase();
-    if (!cleaned) return;
-    setSearchParams({ school: cleaned });
+    if (!trimmedSchoolQuery) return;
+    const exactMatch = activeSchools.find(
+      (item) =>
+        item.slug.toLowerCase() === trimmedSchoolQuery ||
+        item.name.toLowerCase() === trimmedSchoolQuery,
+    );
+    const targetSlug =
+      exactMatch?.slug ??
+      (filteredSchools.length === 1 ? filteredSchools[0]?.slug : undefined) ??
+      trimmedSchoolQuery;
+    setSearchParams({ school: targetSlug });
   };
 
   return (
@@ -156,23 +179,48 @@ export function CalculatorPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="w-full"
-                  onClick={() => setSearchParams({ school: "sdn-01-demo" })}
-                >
-                  SDN 01 Demo
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="w-full"
-                  onClick={() => setSearchParams({ school: "smpn-01-demo" })}
-                >
-                  SMPN 01 Demo
-                </Button>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    {trimmedSchoolQuery ? "Hasil pencarian sekolah" : "Daftar sekolah aktif"}
+                  </p>
+                  {schoolsQuery.isSuccess && (
+                    <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                      {filteredSchools.length} sekolah
+                    </span>
+                  )}
+                </div>
+
+                {schoolsQuery.isPending ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="h-11 rounded-md bg-secondary/55 motion-safe:animate-pulse" />
+                    <div className="h-11 rounded-md bg-secondary/55 motion-safe:animate-pulse" />
+                  </div>
+                ) : schoolsQuery.isError ? (
+                  <p className="rounded-md bg-secondary/55 px-3 py-2 text-xs text-muted-foreground">
+                    Daftar sekolah belum dapat dimuat. Masukkan kode sekolah secara manual di bawah.
+                  </p>
+                ) : visibleSchools.length === 0 ? (
+                  <p className="rounded-md bg-secondary/55 px-3 py-2 text-xs text-muted-foreground">
+                    {trimmedSchoolQuery
+                      ? `Tidak ada sekolah aktif yang cocok dengan "${slugInput.trim()}".`
+                      : "Belum ada sekolah aktif yang terdaftar."}
+                  </p>
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {visibleSchools.map((school) => (
+                      <Button
+                        key={school.slug}
+                        type="button"
+                        variant="secondary"
+                        className="w-full justify-start"
+                        onClick={() => setSearchParams({ school: school.slug })}
+                      >
+                        <span className="truncate">{school.name}</span>
+                      </Button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <form
@@ -180,13 +228,20 @@ export function CalculatorPage() {
                 className="flex flex-col gap-4 border-t border-border/70 pt-6 sm:flex-row sm:items-end"
               >
                 <div className="min-w-0 flex-1 space-y-2">
-                  <Label htmlFor="calc-school-slug">Atau masukkan kode sekolah</Label>
-                  <Input
-                    id="calc-school-slug"
-                    placeholder="mis. sdn-01-demo"
-                    value={slugInput}
-                    onChange={(e) => setSlugInput(e.target.value)}
-                  />
+                  <Label htmlFor="calc-school-slug">Cari nama atau kode sekolah</Label>
+                  <div className="relative">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <Input
+                      id="calc-school-slug"
+                      placeholder="mis. SMAN 01 atau kode sekolah"
+                      value={slugInput}
+                      onChange={(e) => setSlugInput(e.target.value)}
+                      className="pl-9"
+                    />
+                  </div>
                 </div>
                 <Button
                   type="submit"
@@ -364,9 +419,7 @@ export function CalculatorPage() {
                         profileId={activeProfile.id}
                         schoolSlug={schoolSlug}
                         menuDate={todayMenu.activeMenu.date}
-                        menuName={todayMenu.activeMenu.name}
                         items={activePortion.items}
-                        totals={activePortion.totals}
                         level={effectiveLevel}
                       />
                     )}

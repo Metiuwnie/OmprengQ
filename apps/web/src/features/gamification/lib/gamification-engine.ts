@@ -35,6 +35,7 @@ export interface ProfileGamificationProgress {
   completedDates: string[];
   checkedMissionsByDate: Record<string, string[]>;
   completedQuizDates: string[];
+  quizCorrectByDate?: Record<string, number>;
   unlockedCards: UnlockedFoodCard[];
 }
 

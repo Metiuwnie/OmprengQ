@@ -7,6 +7,7 @@ import {
   MEAL_SLOTS,
   type Level,
 } from "@mbg/shared";
+import { count } from "drizzle-orm";
 import { z } from "zod";
 import { hashPassword } from "../../services/password.js";
 import { ensureEnvLoaded } from "../../lib/env.js";
@@ -170,8 +171,7 @@ export async function runSeed(database: AppDatabase = getDb()): Promise<SeedSumm
     })
     .onDuplicateKeyUpdate({
       set: {
-        name: "SPPG Demo Nasional",
-        region: "Nasional",
+        id: DEMO_SPPG_ID,
       },
     });
   const demoSppg = { id: DEMO_SPPG_ID };
@@ -196,27 +196,33 @@ export async function runSeed(database: AppDatabase = getDb()): Promise<SeedSumm
     },
   ];
 
-  for (const school of demoSchools) {
-    await database
-      .insert(schools)
-      .values({
-        sppgId: demoSppg.id,
-        name: school.name,
-        slug: school.slug,
-        levels: school.levels,
-        timezone: school.timezone,
-        active: true,
-      })
-      .onDuplicateKeyUpdate({
-        set: {
+  // Only seed starter demo schools when the schools table is completely empty,
+  // so renamed or deleted schools are never recreated by repeated seed/test runs.
+  const [existingSchoolRow] = await database.select({ total: count() }).from(schools);
+  if ((existingSchoolRow?.total ?? 0) === 0) {
+    for (const school of demoSchools) {
+      await database
+        .insert(schools)
+        .values({
           sppgId: demoSppg.id,
           name: school.name,
+          slug: school.slug,
           levels: school.levels,
           timezone: school.timezone,
           active: true,
-        },
-      });
+        })
+        .onDuplicateKeyUpdate({
+          set: {
+            sppgId: demoSppg.id,
+            name: school.name,
+            levels: school.levels,
+            timezone: school.timezone,
+            active: true,
+          },
+        });
+    }
   }
+  const [finalSchoolRow] = await database.select({ total: count() }).from(schools);
 
   const superAdminEmail = requireSeedEnv("SEED_SUPER_ADMIN_EMAIL").toLowerCase();
   const superAdminPassword = requireSeedEnv("SEED_SUPER_ADMIN_PASSWORD");
@@ -261,7 +267,7 @@ export async function runSeed(database: AppDatabase = getDb()): Promise<SeedSumm
     akgCount: AKG_SEED_ROWS.length,
     foodsCount: foodItems.length,
     householdFoodsCount: householdItems.length,
-    schoolsCount: demoSchools.length,
+    schoolsCount: finalSchoolRow?.total ?? 0,
     usersCount: demoUsers.length,
   };
 }

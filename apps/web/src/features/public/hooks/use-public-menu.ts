@@ -1,5 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchPublicToday, fetchPublicWeek, NotFoundError } from "../api/public-api";
+import {
+  fetchPublicSchools,
+  fetchPublicToday,
+  fetchPublicWeek,
+  NotFoundError,
+} from "../api/public-api";
+
+export function usePublicSchoolsQuery() {
+  return useQuery({
+    queryKey: ["public", "schools"],
+    queryFn: fetchPublicSchools,
+    staleTime: 30_000,
+    retry: 1,
+  });
+}
 
 export function usePublicTodayQuery(slug: string | undefined) {
   return useQuery({
