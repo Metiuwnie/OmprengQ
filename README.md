@@ -2,13 +2,6 @@
 
 Aplikasi web progresif (*Progressive Web App*/PWA) yang mengubah data menu harian **Makan Bergizi Gratis (MBG)** menjadi informasi gizi yang mudah dipahami oleh guru, siswa, dan orang tua melalui kode QR sekolah — lengkap dengan kalkulator selisih kebutuhan gizi harian yang berjalan penuh secara lokal di perangkat (*privacy-first*, tanpa mengirim data biologis anak ke server) serta kuis edukasi ruang kelas 3D.
 
-> **SEVENT X 2026 — Software Development**  
-> **Tema:** *Developing Sustainable Tech Solutions for Society* · **Sub-tema:** SDG 3 (*Good Health and Well-being*)  
-> **Tim:** `abis ngerjain mata kuliah kota cerdas` — Universitas Katolik Soegijapranata, Semarang (2026)  
-> - Dimas Rizky Fajar Pamungkas (`24.N1.0026`)
-> - Ravy Whienelda (`24.N1.0027`)
-> - Adonai Shan Matthew (`24.N1.0043`)
-
 ---
 
 ## Prinsip Utama Produk
