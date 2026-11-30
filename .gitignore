@@ -2,7 +2,8 @@
 .agents/
 AGENTS.md
 /prd-gizi-mbg/
-OmprengQ_Vault/.obsidian/
+OmprengQ_Vault/
+design-system/
 
 # Environment variables
 .env
