@@ -4,6 +4,33 @@ Aplikasi web progresif (*Progressive Web App*/PWA) yang mengubah data menu haria
 
 ---
 
+## Demo Langsung & Akun Uji
+
+<p align="center">
+  <a href="https://omprengq-production.up.railway.app/">
+    <img src="./docs/images/omprengq-preview.jpg" alt="Tampilan Aplikasi OmprengQ" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://omprengq-production.up.railway.app/">
+    <img src="https://img.shields.io/badge/Buka%20Website%20OmprengQ-15803D?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Buka Website OmprengQ" />
+  </a>
+  &nbsp;
+  <a href="https://omprengq-production.up.railway.app/admin/login">
+    <img src="https://img.shields.io/badge/Login%20Admin-1D4ED8?style=for-the-badge&logo=lock&logoColor=white" alt="Login Admin" />
+  </a>
+</p>
+
+| Peran | Email | Kata Sandi |
+|---|---|---|
+| **Super Admin** | `superadmin@omprengq.local` | `ganti-sandi-superadmin` |
+| **Admin SPPG** | `admin.sppg@omprengq.local` | `ganti-sandi-sppg` |
+
+> Untuk **Guru, Siswa, dan Orang Tua**, seluruh halaman menu harian sekolah, kalkulator selisih gizi lokal, dan Kuis Kelas 3D dapat langsung dibuka dari halaman utama atau pindai QR **tanpa login**.
+
+---
+
 ## Prinsip Utama Produk
 
 - **Privasi Pertama:** Data profil anak (usia, jenis kelamin, berat/tinggi badan, tingkat aktivitas, alergi, dan pantangan) hanya disimpan di `localStorage` browser (`mbg.profiles.v1`) dan tidak pernah dikirim ke server.
@@ -89,7 +116,7 @@ pnpm dev
 
 ## Panduan Uji Cepat
 
-1. **Masuk Admin:** Buka `http://localhost:5173/admin/login` lalu masuk menggunakan akun `SEED_SUPER_ADMIN_EMAIL` / `SEED_SPPG_ADMIN_EMAIL` yang ada di file `.env`.
+1. **Masuk Admin:** Buka `https://omprengq-production.up.railway.app/admin/login` (atau `http://localhost:5173/admin/login` jika berjalan lokal) lalu masuk menggunakan akun **Super Admin** atau **Admin SPPG** pada tabel di atas.
 2. **Kelola Sekolah & QR:** Buka **Sekolah & QR** (`/admin/schools`) untuk melihat daftar sekolah aktif dan mengunduh kode QR (PNG/SVG).
 3. **Susun atau Salin Menu:** Buka **Menu Harian** (`/admin/menus`), pilih tanggal yang masih kosong, lalu pilih **Isi Menu** atau **Salin** dari menu tanggal lain, atur gram per jenjang, dan klik **Publikasikan**.
 4. **Coba Pengalaman Siswa & Orang Tua:** Buka tautan sekolah (`/s/:slug/hari-ini`), coba **Bagikan WA**, buka **Main Kuis Kelas 3D** (`/s/:slug/kelas-xr`), lalu masuk ke **Kalkulator Gizi** (`/kalkulator`) untuk mengisi profil lokal dan melihat rekomendasi pangan URT.
