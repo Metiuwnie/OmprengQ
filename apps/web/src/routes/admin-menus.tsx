@@ -13,6 +13,7 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Plus,
   Utensils,
   X,
@@ -28,7 +29,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { saveMenuPortion } from "../features/admin/api/admin-api";
 import { FoodCombobox, type FoodOption } from "../features/admin/components/food-combobox";
-import { useCreateMenuMutation, useMenusQuery, useSppgList } from "../features/admin/hooks/use-menus";
+import {
+  useCopyMenuMutation,
+  useCreateMenuMutation,
+  useMenusQuery,
+  useSppgList,
+} from "../features/admin/hooks/use-menus";
 import { buildMenuNameFromFoods, generateNutritionFunFact } from "../features/admin/lib/fun-fact";
 import {
   formatDateId,
@@ -41,6 +47,7 @@ import {
 } from "../features/admin/lib/labels";
 
 type ViewMode = "week" | "month";
+type CreateMode = "scratch" | "copy";
 
 /** Admin daily menu calendar (weekly/monthly) + inline menu creation. */
 export function AdminMenusPage() {
@@ -52,6 +59,9 @@ export function AdminMenusPage() {
   const [anchorDate, setAnchorDate] = useState<string>(() => toIsoDate());
   const [selectedSppgId, setSelectedSppgId] = useState<string>(user.sppgId ?? "");
   const [createForDate, setCreateForDate] = useState<string | null>(null);
+  const [createMode, setCreateMode] = useState<CreateMode>("scratch");
+  const [copyTargetDate, setCopyTargetDate] = useState<string>("");
+  const [selectedCopyMenuId, setSelectedCopyMenuId] = useState<string>("");
   const [selectedFoods, setSelectedFoods] = useState<FoodOption[]>([]);
   const [foodSelectionError, setFoodSelectionError] = useState<string | null>(null);
 
@@ -92,7 +102,28 @@ export function AdminMenusPage() {
     return map;
   }, [menuRows]);
 
+  const copySourceMenusQuery = useMenusQuery({
+    from: "2000-01-01",
+    to: "2099-12-31",
+    sppgId: isSuperAdmin ? activeSppgId || undefined : undefined,
+    enabled: Boolean(createForDate) && (!isSuperAdmin || Boolean(activeSppgId)),
+  });
+
+  const copySourceRows = copySourceMenusQuery.data?.menus;
+  const copyableMenus = useMemo(() => {
+    return (copySourceRows ?? [])
+      .filter((menu) => menu.date !== copyTargetDate)
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [copySourceRows, copyTargetDate]);
+
+  const effectiveCopyMenuId = copyableMenus.some((menu) => menu.id === selectedCopyMenuId)
+    ? selectedCopyMenuId
+    : (copyableMenus[0]?.id ?? "");
+  const selectedCopySource =
+    copyableMenus.find((menu) => menu.id === effectiveCopyMenuId) ?? null;
+
   const createMutation = useCreateMenuMutation();
+  const copyMutation = useCopyMenuMutation();
   const {
     register,
     handleSubmit,
@@ -181,7 +212,12 @@ export function AdminMenusPage() {
     });
   };
 
-  const openCreateForm = (date: string) => {
+  const openCreateForm = (date: string, mode: CreateMode = "scratch") => {
+    createMutation.reset();
+    copyMutation.reset();
+    setCreateMode(mode);
+    setCopyTargetDate(date);
+    setSelectedCopyMenuId("");
     setSelectedFoods([]);
     setFoodSelectionError(null);
     reset({
@@ -194,6 +230,21 @@ export function AdminMenusPage() {
     });
     setValue("date", date);
     setCreateForDate(date);
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" });
+  };
+
+  const dateField = register("date");
+
+  const handleCopyFromExisting = async () => {
+    if (!effectiveCopyMenuId || !copyTargetDate) return;
+    const copied = await copyMutation.mutateAsync({
+      menuId: effectiveCopyMenuId,
+      targetDate: copyTargetDate,
+    });
+    navigate(`/admin/menus/${copied.menu.id}`);
   };
 
   const handleStep = (direction: -1 | 1) => {
@@ -285,7 +336,9 @@ export function AdminMenusPage() {
               <div>
                 <CardTitle className="text-lg">Buat Menu Baru</CardTitle>
                 <CardDescription>
-                  Menu baru berstatus draf sampai Anda menambahkan bahan dan mempublikasikannya.
+                  {createMode === "scratch"
+                    ? "Menu baru berstatus draf sampai Anda menambahkan bahan dan mempublikasikannya."
+                    : "Salin seluruh bahan TKPI, porsi per jenjang, deskripsi, dan fakta gizi dari menu tanggal lain sebagai draf baru."}
                 </CardDescription>
               </div>
               <button
@@ -297,27 +350,65 @@ export function AdminMenusPage() {
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
+            <div
+              role="group"
+              aria-label="Metode buat menu"
+              className="grid w-full grid-cols-2 gap-1.5 pt-2 sm:flex sm:w-auto sm:items-center"
+            >
+              <Button
+                type="button"
+                variant={createMode === "scratch" ? "primary" : "secondary"}
+                size="sm"
+                className="w-full sm:w-auto"
+                onClick={() => {
+                  setCreateMode("scratch");
+                  copyMutation.reset();
+                }}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Susun Menu Baru
+              </Button>
+              <Button
+                type="button"
+                variant={createMode === "copy" ? "primary" : "secondary"}
+                size="sm"
+                className="w-full sm:w-auto"
+                onClick={() => {
+                  setCreateMode("copy");
+                  createMutation.reset();
+                }}
+              >
+                <Copy className="h-4 w-4" aria-hidden="true" />
+                Salin dari Tanggal Lain
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
-            {createMutation.isError && (
-              <p
-                role="alert"
-                className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
-              >
-                {createMutation.error.message}
-              </p>
-            )}
-            <form onSubmit={handleSubmit(onSubmitCreate)} className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="create-date">Tanggal penyajian</Label>
-                <Input
-                  id="create-date"
-                  type="date"
-                  aria-invalid={errors.date ? "true" : "false"}
-                  {...register("date")}
-                />
-                {errors.date && <p className="text-sm text-destructive">{errors.date.message}</p>}
-              </div>
+            {createMode === "scratch" ? (
+              <>
+                {createMutation.isError && (
+                  <p
+                    role="alert"
+                    className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
+                  >
+                    {createMutation.error.message}
+                  </p>
+                )}
+                <form onSubmit={handleSubmit(onSubmitCreate)} className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="create-date">Tanggal penyajian</Label>
+                    <Input
+                      id="create-date"
+                      type="date"
+                      aria-invalid={errors.date ? "true" : "false"}
+                      {...dateField}
+                      onChange={(event) => {
+                        void dateField.onChange(event);
+                        setCopyTargetDate(event.target.value);
+                      }}
+                    />
+                    {errors.date && <p className="text-sm text-destructive">{errors.date.message}</p>}
+                  </div>
 
               <div className="space-y-1.5">
                 <FoodCombobox onSelect={handleAddTkpiFood} disabled={createMutation.isPending} />
@@ -463,6 +554,108 @@ export function AdminMenusPage() {
                 </Button>
               </div>
             </form>
+              </>
+            ) : (
+              <div className="space-y-4">
+                {copyMutation.isError && (
+                  <p
+                    role="alert"
+                    className="rounded-md border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
+                  >
+                    {copyMutation.error.message}
+                  </p>
+                )}
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="copy-target-date">Tanggal penyajian tujuan</Label>
+                    <Input
+                      id="copy-target-date"
+                      type="date"
+                      value={copyTargetDate}
+                      onChange={(event) => {
+                        const nextDate = event.target.value;
+                        setCopyTargetDate(nextDate);
+                        setValue("date", nextDate, { shouldValidate: true });
+                      }}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="copy-source-menu">Pilih menu sumber</Label>
+                    <select
+                      id="copy-source-menu"
+                      value={effectiveCopyMenuId}
+                      onChange={(event) => setSelectedCopyMenuId(event.target.value)}
+                      disabled={
+                        copySourceMenusQuery.isPending ||
+                        copyableMenus.length === 0 ||
+                        copyMutation.isPending
+                      }
+                      className="min-h-11 w-full rounded-[var(--radius-input)] border border-border bg-background px-3 text-sm text-foreground shadow-[var(--shadow-clay-inset)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:border-primary/70 disabled:opacity-50"
+                    >
+                      {copySourceMenusQuery.isPending ? (
+                        <option value="">Memuat daftar menu…</option>
+                      ) : copyableMenus.length === 0 ? (
+                        <option value="">Belum ada menu pada tanggal lain</option>
+                      ) : (
+                        copyableMenus.map((menu) => (
+                          <option key={menu.id} value={menu.id}>
+                            {`${formatDateId(menu.date)}: ${menu.name} (${menu.portions.length} jenjang)`}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 border-t border-border/70 pt-3.5">
+                  {copySourceMenusQuery.isPending ? (
+                    <p className="text-sm text-muted-foreground">
+                      Memuat daftar menu yang tersedia…
+                    </p>
+                  ) : copySourceMenusQuery.isError ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      {copySourceMenusQuery.error.message}
+                    </p>
+                  ) : !selectedCopySource ? (
+                    <p className="text-sm text-muted-foreground">
+                      Belum ada menu pada tanggal lain untuk disalin. Pilih metode Susun Menu Baru untuk membuat menu pertama.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          Sumber: {formatDateId(selectedCopySource.date)}
+                        </span>
+                        <Badge variant={selectedCopySource.status === "published" ? "mint" : "accent"}>
+                          {selectedCopySource.status === "published" ? "Terbit" : "Draf"}
+                        </Badge>
+                      </div>
+                      <p className="font-semibold text-foreground">{selectedCopySource.name}</p>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {`${selectedCopySource.portions.length} jenjang terisi, akan disalin sebagai draf ke ${copyTargetDate ? formatDateId(copyTargetDate) : "tanggal tujuan"}.`}
+                      </p>
+                    </>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button type="button" variant="secondary" onClick={() => setCreateForDate(null)}>
+                    Batal
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={!effectiveCopyMenuId || !copyTargetDate || copyMutation.isPending}
+                    onClick={() => void handleCopyFromExisting()}
+                  >
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                    {copyMutation.isPending ? "Menyalin menu…" : "Salin Menu ke Tanggal Ini"}
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
@@ -597,16 +790,28 @@ export function AdminMenusPage() {
                       Buka &amp; Edit Menu
                     </Link>
                   ) : canCreate ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="w-full"
-                      onClick={() => openCreateForm(iso)}
-                    >
-                      <Plus className="h-4 w-4" aria-hidden="true" />
-                      Isi Menu
-                    </Button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="w-full px-3"
+                        onClick={() => openCreateForm(iso, "scratch")}
+                      >
+                        <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        Isi Menu
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="w-full px-3"
+                        onClick={() => openCreateForm(iso, "copy")}
+                      >
+                        <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        Salin
+                      </Button>
+                    </div>
                   ) : null}
                 </div>
               </div>

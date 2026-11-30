@@ -1,6 +1,7 @@
 import type { Allergen, NutrientTotals } from "@mbg/shared";
 import { Check, Copy, ExternalLink, MessageCircle, Share2, X } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import type { PublicTodayResponse } from "@/features/public/api/public-api";
 import { trackAnonymousEvent } from "@/features/public/lib/usage-events";
@@ -123,8 +124,10 @@ export function ShareToWhatsApp({ school, menu, portion, className }: ShareToWha
         <span>Bagikan WA</span>
       </Button>
 
-      {open && (
-        <div className="fixed inset-0 z-[500] flex items-center justify-center p-4">
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-[500] flex items-center justify-center p-4">
           <div
             className="fixed inset-0 bg-foreground/45"
             aria-hidden="true"
@@ -224,8 +227,9 @@ export function ShareToWhatsApp({ school, menu, portion, className }: ShareToWha
               </a>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </>
   );
 }
